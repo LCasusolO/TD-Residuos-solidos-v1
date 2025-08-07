@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tabla Dinámica: Gestión de Residuos LAC</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Paleta de Colores del Dashboard */
+        :root {
+            --color-principal-verde: #08A679;
+            --color-institucional-azul: #0072CE;
+            --color-oscuro-azul: #004885;
+            --color-complementario-celeste: #87CEEB;
+            --color-claro-gris: #F0F0F0;
+            --color-oscuro-gris: #333333;
+        }
+
+        body { font-family: 'Inter', sans-serif; background-color: var(--color-claro-gris); }
+        
+        /* Estilo del encabezado con el color verde principal */
+        .dashboard-header { background-color: var(--color-principal-verde); color: white; padding: 2rem; border-radius: 0.75rem 0.75rem 0 0; }
+        .dashboard-header h1 { font-size: 2.5rem; font-weight: 700; color: white; }
+
+        .control-panel { background-color: white; border-radius: 0.75rem; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1); padding: 1.5rem; }
+        .control-title { font-size: 1.125rem; font-weight: 600; color: var(--color-oscuro-azul); margin-bottom: 0.75rem; }
+        .table-container { margin-top: 1.5rem; padding: 1.5rem; background-color: white; border-radius: 0.75rem; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1); overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; white-space: nowrap; }
+        th, td { padding: 0.75rem 1rem; text-align: left; border-bottom: 1px solid #e5e7eb; font-size: 0.875rem; }
+        
+        /* Estilo de la cabecera de la tabla con colores del dashboard */
+        th { background-color: var(--color-complementario-celeste); font-weight: 600; color: var(--color-oscuro-azul); position: sticky; top: 0; z-index: 10; }
+        tbody tr:nth-child(even) { background-color: #f9fafb; }
+        
+        /* Estilo para los selectores */
+        .control-panel select { border-color: #d1d5db; color: var(--color-oscuro-gris); }
+        .control-panel select:focus { border-color: var(--color-institucional-azul); }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-full mx-auto">
+        <header class="text-center mb-8 dashboard-header">
+            <h1 class="text-white">Tabla Dinámica de Gestión de Residuos</h1>
+        </header>
+
+        <!-- Panel de Control -->
+        <div class="control-panel -mt-10 mx-4 md:mx-0">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                
+                <!-- Selección de Región -->
+                <div class="md:col-span-1">
+                    <h3 class="control-title">1. Seleccionar Región:</h3>
+                    <select id="subregion-selector" class="w-full p-2 border border-gray-300 rounded-md">
+                        <option value="">Selecciona una opción</option>
+                        <option value="all">Todas las regiones</option>
+                    </select>
+                </div>
+
+                <!-- Selección de Filas (Variables Cualitativas) -->
+                <div class="md:col-span-1">
+                    <h3 class="control-title">2. Seleccionar Fila (Variable Cualitativa):</h3>
+                    <select id="qualitative-selector" class="w-full p-2 border border-gray-300 rounded-md">
+                        <option value="">Selecciona una opción</option>
+                    </select>
+                </div>
+
+                <!-- Selección de Columnas (Variables Cuantitativas) -->
+                <div class="md:col-span-1">
+                    <h3 class="control-title">3. Seleccionar Columna (Variable Cuantitativa):</h3>
+                    <select id="quantitative-selector" class="w-full p-2 border border-gray-300 rounded-md">
+                        <option value="">Selecciona una opción</option>
+                    </select>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Contenedor de la Tabla Dinámica -->
+        <div id="pivot-table-container" class="table-container">
+            <p class="text-gray-500 text-center">Selecciona las variables y la región para generar la tabla.</p>
+        </div>
+    </div>
+
+    <script>
+        // --- INICIO: SIMULACIÓN DE DATOS A NIVEL DE SUBREGIÓN ---
+        const mockData = [
+            {
+                subregion: "Centro América",
+                adhesionConvenios: { basilea: "Sí", rotterdam: "Sí", estocolmo: "Sí" },
+                planNacional: "Existe, pero no se implementa",
+                datosReportados: { generacion: "Sí", aprovechamiento: "Sí", transporte: "Sí", disposicion: "Sí", tratamiento: "Sí", minimizacion: "Sí" },
+                entrenamiento: "Disponibles e institucionalizados",
+                accionesEC: { minimizacion: "Sí", reutilizacion: "Sí", responsabilidad: "No", participacion: "Sí" },
+                pacientes: { "1er_nivel": 5000000, "2do_nivel": 1000000, "3er_nivel": 500000 },
+                camas: { "1er_nivel": 1000, "2do_nivel": 5000, "3er_nivel": 3000 },
+                establecimientos: { "1er_nivel": 1100, "2do_nivel": 30, "3er_nivel": 10 }
+            },
+            {
+                subregion: "Caribe",
+                adhesionConvenios: { basilea: "Sí", rotterdam: "No", estocolmo: "Sí" },
+                planNacional: "No existe",
+                datosReportados: { generacion: "Sí", aprovechamiento: "No", transporte: "No", disposicion: "Sí", tratamiento: "No", minimizacion: "No" },
+                entrenamiento: "No",
+                accionesEC: { minimizacion: "No", reutilizacion: "No", responsabilidad: "No", participacion: "No" },
+                pacientes: { "1er_nivel": 10000000, "2do_nivel": 2000000, "3er_nivel": 800000 },
+                camas: { "1er_nivel": 2000, "2do_nivel": 8000, "3er_nivel": 4000 },
+                establecimientos: { "1er_nivel": 1500, "2do_nivel": 150, "3er_nivel": 40 }
+            },
+            {
+                subregion: "Sur América",
+                adhesionConvenios: { basilea: "Sí", rotterdam: "Sí", estocolmo: "No" },
+                planNacional: "En proceso de aprobación",
+                datosReportados: { generacion: "Sí", aprovechamiento: "Sí", transporte: "Sí", disposicion: "Sí", tratamiento: "Sí", minimizacion: "Sí" },
+                entrenamiento: "Disponibles, pero no institucionalizados",
+                accionesEC: { minimizacion: "Sí", reutilizacion: "No", responsabilidad: "Sí", participacion: "Sí" },
+                pacientes: { "1er_nivel": 45000000, "2do_nivel": 10000000, "3er_nivel": 3000000 },
+                camas: { "1er_nivel": 5000, "2do_nivel": 25000, "3er_nivel": 15000 },
+                establecimientos: { "1er_nivel": 4000, "2do_nivel": 600, "3er_nivel": 150 }
+            }
+        ];
+        // --- FIN: SIMULACIÓN DE DATOS ---
+
+        const subregionSelector = document.getElementById('subregion-selector');
+        const qualitativeSelector = document.getElementById('qualitative-selector');
+        const quantitativeSelector = document.getElementById('quantitative-selector');
+        const tableContainer = document.getElementById('pivot-table-container');
+
+        const formatNumber = (num) => new Intl.NumberFormat('es-ES').format(num);
+
+        // Variables cualitativas con subcategorías para el filtro
+        const qualitativeVariables = [
+            { id: "adhesionConvenios", title: "Adhesión a convenios internacionales", subcategories: { basilea: "Basilea", rotterdam: "Rotterdam", estocolmo: "Estocolmo" } },
+            // Variables con subcategorías 'Sí'/'No' para un mejor cruce en la tabla
+            { id: "planNacional", title: "Plan nacional para la gestión de residuos sanitarios", subcategories: { 'Sí': 'Sí', 'No': 'No' } },
+            { id: "datosReportados", title: "Datos reportados de residuos", subcategories: { generacion: "Datos de generación", aprovechamiento: "Datos de aprovechamiento", transporte: "Datos sobre transporte", disposicion: "Datos sobre disposición", tratamiento: "Datos sobre tratamiento", minimizacion: "Datos sobre Minimización" } },
+            { id: "entrenamiento", title: "Entrenamiento institucionalizado", subcategories: { 'Sí': 'Sí', 'No': 'No' } },
+            { id: "accionesEC", title: "Acciones de economía circular", subcategories: { minimizacion: "Minimización de residuos", reutilizacion: "Fomentar la reutilización", responsabilidad: "Responsabilidad extendida", participacion: "Fomentar la participación" } }
+        ];
+
+        const quantitativeVariables = [
+            { id: "pacientes", title: "Pacientes atendidos", subcategories: { "1er_nivel": "1er nivel", "2do_nivel": "2do nivel", "3er_nivel": "3er nivel" } },
+            { id: "camas", title: "Camas", subcategories: { "1er_nivel": "1er nivel", "2do_nivel": "2do nivel", "3er_nivel": "3er nivel" } },
+            { id: "establecimientos", title: "Establecimientos que reportan la cantidad de residuos", subcategories: { "1er_nivel": "1er nivel", "2do_nivel": "2do nivel", "3er_nivel": "3er nivel" } }
+        ];
+        
+        // Función para normalizar los valores de las variables 'planNacional' y 'entrenamiento'
+        function getQualCategory(qualId, qualValue) {
+            if (qualId === 'planNacional') {
+                return (qualValue === "No existe" || qualValue === "En proceso de aprobación") ? 'No' : 'Sí';
+            }
+            if (qualId === 'entrenamiento') {
+                return (qualValue === "No") ? 'No' : 'Sí';
+            }
+            return qualValue;
+        }
+
+        function initializeControls() {
+            mockData.forEach(d => {
+                const option = document.createElement('option');
+                option.value = d.subregion;
+                option.textContent = d.subregion;
+                subregionSelector.appendChild(option);
+            });
+
+            qualitativeVariables.forEach(v => {
+                const option = document.createElement('option');
+                option.value = v.id;
+                option.textContent = v.title;
+                qualitativeSelector.appendChild(option);
+            });
+
+            quantitativeVariables.forEach(v => {
+                const option = document.createElement('option');
+                option.value = v.id;
+                option.textContent = v.title;
+                quantitativeSelector.appendChild(option);
+            });
+            
+            subregionSelector.addEventListener('change', renderTable);
+            qualitativeSelector.addEventListener('change', renderTable);
+            quantitativeSelector.addEventListener('change', renderTable);
+        }
+
+        function renderTable() {
+            const subregionId = subregionSelector.value;
+            const qualId = qualitativeSelector.value;
+            const quantId = quantitativeSelector.value;
+
+            if (!subregionId || !qualId || !quantId) {
+                tableContainer.innerHTML = '<p class="text-gray-500 text-center">Selecciona las variables y la región para generar la tabla.</p>';
+                return;
+            }
+
+            const qualVar = qualitativeVariables.find(v => v.id === qualId);
+            const quantVar = quantitativeVariables.find(v => v.id === quantId);
+
+            const qualCategories = qualVar.subcategories;
+            const quantCategories = quantVar.subcategories;
+
+            let tableHTML = '<table><thead><tr>';
+            tableHTML += `<th>${qualVar.title}</th>`;
+            for (const subKey in quantCategories) {
+                tableHTML += `<th>${quantCategories[subKey]}</th>`;
+            }
+            tableHTML += '</tr></thead><tbody>';
+
+            // Lógica para 'Todas las regiones'
+            if (subregionId === 'all') {
+                const aggregatedData = {};
+                for (const qualSubKey in qualCategories) {
+                    aggregatedData[qualSubKey] = {};
+                    for (const quantSubKey in quantCategories) {
+                        aggregatedData[qualSubKey][quantSubKey] = 0;
+                    }
+                }
+
+                mockData.forEach(regionData => {
+                    // Procesar la variable cualitativa
+                    const qualData = regionData[qualId];
+                    const qualValue = getQualCategory(qualId, qualData);
+                    
+                    const quantData = regionData[quantId];
+
+                    if (qualVar.subcategories) {
+                        for (const qualSubKey in qualCategories) {
+                            if (typeof qualData === 'object') {
+                                // Para variables como "adhesionConvenios", "datosReportados"
+                                if (qualData[qualSubKey] === 'Sí') {
+                                    for (const quantSubKey in quantCategories) {
+                                        aggregatedData[qualSubKey][quantSubKey] += quantData[quantSubKey];
+                                    }
+                                }
+                            } else {
+                                // Para variables como "planNacional", "entrenamiento"
+                                if (getQualCategory(qualId, qualData) === qualSubKey) {
+                                    for (const quantSubKey in quantCategories) {
+                                        aggregatedData[qualSubKey][quantSubKey] += quantData[quantSubKey];
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        // En el caso de que la variable cualitativa no tenga subcategorías
+                        // No se aplica a las variables actuales, pero es una buena práctica
+                    }
+                });
+
+                // Construir el cuerpo de la tabla a partir de los datos agregados
+                for (const qualSubKey in qualCategories) {
+                    tableHTML += '<tr>';
+                    tableHTML += `<td>${qualCategories[qualSubKey]}</td>`;
+                    for (const quantSubKey in quantCategories) {
+                        tableHTML += `<td>${formatNumber(aggregatedData[qualSubKey][quantSubKey])}</td>`;
+                    }
+                    tableHTML += '</tr>';
+                }
+
+            } else { // Lógica para una sola subregión
+                const selectedSubregionData = mockData.find(d => d.subregion === subregionId);
+                
+                for (const qualSubKey in qualCategories) {
+                    tableHTML += '<tr>';
+                    tableHTML += `<td>${qualCategories[qualSubKey]}</td>`;
+                    for (const quantSubKey in quantCategories) {
+                        let cellValue = '';
+                        if (qualVar.subcategories) {
+                            // Para variables con subcategorías
+                            const qualValue = typeof selectedSubregionData[qualId] === 'object' ? selectedSubregionData[qualId][qualSubKey] : getQualCategory(qualId, selectedSubregionData[qualId]);
+                            const quantValue = quantVar.subcategories ? selectedSubregionData[quantId][quantSubKey] : selectedSubregionData[quantId];
+                            
+                            // El valor de la celda es el valor cuantitativo si la condición cualitativa se cumple
+                            if (qualValue === 'Sí') {
+                                cellValue = formatNumber(quantValue);
+                            } else {
+                                cellValue = 'N/A';
+                            }
+                        } else {
+                            // Para variables sin subcategorías, no aplica en el mockData actual
+                        }
+                        tableHTML += `<td>${cellValue}</td>`;
+                    }
+                    tableHTML += '</tr>';
+                }
+            }
+
+            tableHTML += '</tbody></table>';
+            tableContainer.innerHTML = tableHTML;
+        }
+
+        // Carga inicial
+        window.onload = function() {
+            initializeControls();
+        };
+    </script>
+</body>
+</html>
